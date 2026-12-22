@@ -11,14 +11,21 @@
 
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from pypdf import PdfReader
 
-HOST = "localhost"
-PORT = 3000
+# Лог файл руу бичих үед ч кирилл үсэг алдаа заахгүй байхаар UTF-8 болгоно
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(encoding="utf-8", errors="replace")
+
+# Deploy хийх сервер PORT-ийг өөрөө өгдөг. Тэр үед гаднаас хандахын тулд 0.0.0.0 дээр сонсоно.
+# Өөрийн компьютер дээр (PORT өгөөгүй үед) зөвхөн localhost:3000.
+PORT = int(os.environ.get("PORT", 3000))
+HOST = os.environ.get("HOST", "0.0.0.0" if "PORT" in os.environ else "localhost")  # nosec B104 – зөвхөн deploy үед
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PDF_PATH = os.path.join(ROOT, "medlegiin-san.pdf")
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
@@ -68,6 +75,16 @@ SYSTEM_PROMPT = f"""Чи "Наран Кофе"-ийн вэб сайтын AI т�
 === ТӨГСГӨЛ ==="""
 
 
+# ---------- Гадаад API руу хүсэлт ----------
+
+def open_https(req, timeout):
+    """Зөвхөн https:// хаяг руу хүсэлт илгээнэ (file:// гэх мэт хаягийг хориглоно)."""
+    if not req.full_url.startswith("https://"):
+        raise ValueError("Зөвхөн https:// хаяг зөвшөөрөгдөнө: " + req.full_url)
+    # Хаягууд нь кодонд тогтмол бичигдсэн https хаяг, дээр шалгасан.
+    return urllib.request.urlopen(req, timeout=timeout)  # nosec B310
+
+
 # ---------- OpenAI ----------
 
 def ask_openai(message, history):
@@ -86,7 +103,7 @@ def ask_openai(message, history):
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with open_https(req, timeout=30) as resp:
         data = json.load(resp)
     return data["choices"][0]["message"]["content"].strip()
 
@@ -108,7 +125,7 @@ def transcribe_chimege(wav_bytes):
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with open_https(req, timeout=20) as resp:
         return resp.read().decode("utf-8").strip()
 
 
