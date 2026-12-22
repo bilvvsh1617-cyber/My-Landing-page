@@ -1,0 +1,25 @@
+# --- Нууц мэдээлэл (хэзээ ч GitHub-д оруулахгүй) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python-ы түр файлууд ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# --- Засварлагч, үйлдлийн системийн файлууд ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Лог, түр файлууд ---
+*.log
+*.tmp
+*.wav
